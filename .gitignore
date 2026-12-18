@@ -1,0 +1,12 @@
+# 後端編譯產物
+target/
+
+# Mac 雜物檔
+.DS_Store
+
+# 編輯器設定
+.vscode/
+.idea/
+
+# 之後如果放金鑰,不要存進 Git
+.env
