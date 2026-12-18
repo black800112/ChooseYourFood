@@ -9,10 +9,11 @@ const errorMessage = ref('')
 const address = ref('')
 const note = ref('')
 const priceLevel = ref('')
+const editingId = ref(null)
 
 
 import { onMounted } from 'vue'
-import { getFavorites, deleteFavorite, createFavorite } from './api/favorites'
+import { getFavorites, deleteFavorite, createFavorite, updateFavorite } from './api/favorites'
 
 async function loadRestaurants() {
   const res = await getFavorites()
@@ -26,32 +27,51 @@ async function removeRestaurant(id) {
   await loadRestaurants()
 }
 
-async function addRestaurant() {
+async function addRestaurant() 
+{
   if (name.value && category.value) 
   {
     try
       {
         errorMessage.value = ''
-        await createFavorite({ name: name.value, category: category.value, address: address.value, note: note.value,priceLevel: priceLevel.value || null })
+        const data = { name: name.value, category: category.value, address: address.value, note: note.value, priceLevel: priceLevel.value || null }
+        if (editingId.value)
+        {
+          await updateFavorite(editingId.value, data)
+        } 
+        else 
+        {
+          await createFavorite(data)
+        }
         await loadRestaurants()
         name.value = ''
         category.value = ''
         address.value = ''
         note.value = ''
         priceLevel.value = ''
+        editingId.value = null
       }
     catch (error)
-{
-  if (error.response) 
     {
-      errorMessage.value = error.response.data
-    } 
-  else 
-    {
-      errorMessage.value = '無法連線到後端'
+      if (error.response) 
+        {
+          errorMessage.value = error.response.data
+        } 
+      else 
+        {
+          errorMessage.value = '無法連線到後端'
+        }
     }
-}
   }
+}
+
+function startEdit(r) {
+  editingId.value = r.id
+  name.value = r.name
+  category.value = r.category
+  address.value = r.address
+  note.value = r.note
+  priceLevel.value = r.priceLevel || ''
 }
 
 
@@ -73,6 +93,7 @@ async function addRestaurant() {
     <span v-if="r.note">-{{ r.note }}</span>
     <span v-if="r.priceLevel">-價位 {{ r.priceLevel }}</span>
       <button @click="removeRestaurant(r.id)">刪除</button>
+      <button @click="startEdit(r)">編輯</button>
     </li>
   </ul>
 </template>

@@ -13,3 +13,7 @@ export function createFavorite(data)
   return http.post('/favorites',data)
 }
 
+export function updateFavorite(id, data) 
+{
+  return http.put(`/favorites/${id}`, data)
+}
