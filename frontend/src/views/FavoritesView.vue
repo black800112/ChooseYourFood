@@ -1,7 +1,6 @@
 <script setup>
 import { ref, onMounted } from 'vue'
 import { useFavoritesStore } from '../stores/favorites'
-import PickCard from '../components/PickCard.vue'
 
 // 餐廳清單和新增、刪除、修改,都交給 store 處理
 const store = useFavoritesStore()
@@ -55,20 +54,6 @@ function startEdit(r) {
   note.value = r.note
   priceLevel.value = r.priceLevel || ''
   mapsUrl.value = r.mapsUrl || ''
-}
-
-// 隨機抽一間:從「篩選後」的清單裡抽
-const picked = ref(null)
-
-function pickRandom() {
-  const list = store.filteredRestaurants
-  if (list.length === 0) {
-    picked.value = null
-    return
-  }
-  // Math.random() 會得到 0~1 之間的小數,乘上數量再去掉小數,就是 0 ~ (數量-1) 的位置
-  const index = Math.floor(Math.random() * list.length)
-  picked.value = list[index]
 }
 </script>
 
@@ -129,18 +114,22 @@ function pickRandom() {
 
   <!-- 篩選條件 -->
   <el-card class="block">
-    <template #header>篩選</template>
+    <template #header>篩選我的口袋名單</template>
     <el-row :gutter="16">
       <el-col :span="10">
         <el-input v-model="store.keyword" placeholder="關鍵字(名稱、地址、備註)" clearable />
       </el-col>
       <el-col :span="7">
-        <el-select v-model="store.filterCategory" placeholder="類別:不限" clearable>
+        <el-select v-model="store.filterCategory" :empty-values="[null, undefined]">
+          <template #prefix>類別</template>
+          <el-option label="不限" value="" />
           <el-option v-for="c in store.categories" :key="c" :label="c" :value="c" />
         </el-select>
       </el-col>
       <el-col :span="7">
-        <el-select v-model="store.filterPrice" placeholder="價位:不限" clearable>
+        <el-select v-model="store.filterPrice" :empty-values="[null, undefined]">
+          <template #prefix>價位</template>
+          <el-option label="不限" value="" />
           <el-option label="$" :value="1" />
           <el-option label="$$" :value="2" />
           <el-option label="$$$" :value="3" />
@@ -150,19 +139,10 @@ function pickRandom() {
     </el-row>
   </el-card>
 
-  <!-- 隨機抽一間 -->
-  <el-card class="block">
-    <template #header>今天吃什麼?</template>
-    <el-button type="success" size="large" :disabled="store.filteredRestaurants.length === 0" @click="pickRandom">
-      從篩選結果抽一間({{ store.filteredRestaurants.length }} 間)
-    </el-button>
-    <PickCard v-if="picked" :restaurant="picked" class="pick" />
-  </el-card>
-
   <!-- 餐廳清單 -->
   <el-card class="block">
     <template #header>
-      餐廳清單(顯示 {{ store.filteredRestaurants.length }} 間 / 共 {{ store.restaurants.length }} 間)
+      我的收藏清單(顯示 {{ store.filteredRestaurants.length }} 間 / 共 {{ store.restaurants.length }} 間)
     </template>
 
     <el-table :data="store.filteredRestaurants" :empty-text="store.restaurants.length ? '沒有符合條件的餐廳' : '還沒有餐廳,先新增一間吧'">
@@ -192,10 +172,6 @@ function pickRandom() {
 <style scoped>
 .block {
   margin-bottom: 24px;
-}
-
-.pick {
-  margin-top: 16px;
 }
 
 .error {

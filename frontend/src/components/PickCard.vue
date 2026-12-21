@@ -21,6 +21,9 @@ const mapLink = computed(() => {
     <div class="info">
       <el-tag>{{ restaurant.category }}</el-tag>
       <span v-if="restaurant.priceLevel" class="price">{{ '$'.repeat(restaurant.priceLevel) }}</span>
+      <span v-if="restaurant.rating">⭐ {{ restaurant.rating }}</span>
+      <el-tag v-if="restaurant.openNow === true" type="success">營業中</el-tag>
+      <el-tag v-else-if="restaurant.openNow === false" type="info">休息</el-tag>
     </div>
     <p v-if="restaurant.address" class="line">📍 {{ restaurant.address }}</p>
     <p v-if="restaurant.note" class="line">📝 {{ restaurant.note }}</p>

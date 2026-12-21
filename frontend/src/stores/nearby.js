@@ -1,28 +1,35 @@
 import { defineStore } from 'pinia'
 import { ref, computed } from 'vue'
-import { searchNearby } from '../api/nearby'
+import { searchNearby, getUsage } from '../api/nearby'
 
 // 搜尋結果存在這裡:換頁再回來還在,換篩選條件也不用重新問 Google(省錢)
 export const useNearbyStore = defineStore('nearby', () => {
   const results = ref([])
   const radius = ref(2000)
   const searched = ref(false)
+  const usage = ref(null) // 搜尋次數,例如 { todayCount: 3, dailyLimit: 50, monthCount: 12, monthlyLimit: 950 }
 
   // 篩選條件
   const keyword = ref('')
   const filterCategory = ref('')
+  const filterPrice = ref('')
   const openNowOnly = ref(false)
 
-  const categories = computed(() => [...new Set(results.value.map((p) => p.category).filter(Boolean))])
+  const categories = computed(() => {
+    const list = [...new Set(results.value.map((p) => p.category).filter(Boolean))]
+    // 照中文排序,「其他」放最後
+    return list.sort((a, b) => (a === '其他') - (b === '其他') || a.localeCompare(b, 'zh-Hant'))
+  })
 
   const filteredResults = computed(() => {
     const kw = (keyword.value || '').trim().toLowerCase()
     return results.value.filter((p) => {
       const matchCategory = !filterCategory.value || p.category === filterCategory.value
+      const matchPrice = !filterPrice.value || p.priceLevel === filterPrice.value
       const matchOpen = !openNowOnly.value || p.openNow === true
       const text = `${p.name} ${p.address || ''}`.toLowerCase()
       const matchKeyword = !kw || text.includes(kw)
-      return matchCategory && matchOpen && matchKeyword
+      return matchCategory && matchPrice && matchOpen && matchKeyword
     })
   })
 
@@ -32,5 +39,10 @@ export const useNearbyStore = defineStore('nearby', () => {
     searched.value = true
   }
 
-  return { results, radius, searched, keyword, filterCategory, openNowOnly, categories, filteredResults, search }
+  async function loadUsage() {
+    const res = await getUsage()
+    usage.value = res.data
+  }
+
+  return { usage, loadUsage, results, radius, searched, keyword, filterCategory, filterPrice, openNowOnly, categories, filteredResults, search }
 })

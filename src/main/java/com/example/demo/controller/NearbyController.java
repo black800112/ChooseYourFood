@@ -8,6 +8,7 @@ import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
 import com.example.demo.dto.NearbyPlace;
+import com.example.demo.dto.UsageInfo;
 import com.example.demo.service.NearbySearchService;
 
 @RestController
@@ -29,5 +30,12 @@ public class NearbyController
             @RequestParam(defaultValue = "2000") int radius)
     {
         return service.search(lat, lng, radius);
+    }
+
+    // GET /api/nearby/usage:今天、這個月已經搜尋幾次
+    @GetMapping("/usage")
+    public UsageInfo getUsage()
+    {
+        return service.getUsage();
     }
 }
