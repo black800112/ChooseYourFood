@@ -19,7 +19,9 @@ public record GooglePlacesResponse(List<Place> places)
             OpeningHours currentOpeningHours,
             String primaryType,
             Text primaryTypeDisplayName,
-            String googleMapsUri)
+            String googleMapsUri,
+            String businessStatus, // OPERATIONAL 營業中、CLOSED_TEMPORARILY 暫停營業、CLOSED_PERMANENTLY 永久停業
+            String nationalPhoneNumber) // 店家電話,例如 02 2345 6789
     {
     }
 

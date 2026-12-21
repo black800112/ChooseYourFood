@@ -3,6 +3,8 @@ package com.example.demo.service;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.time.ZoneId;
+import java.util.ArrayList;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
@@ -38,6 +40,7 @@ public class NearbySearchService
 
     private static final String SEARCH_URL = "https://places.googleapis.com/v1/places:searchNearby";
     private static final ZoneId TAIPEI = ZoneId.of("Asia/Taipei");
+    private static final int GOOGLE_CALLS_PER_SEARCH = 2;
 
     // 只跟 Google 要這些欄位。要的欄位決定收費等級:有評分、價位、營業中 = Enterprise(每月 1,000 次免費)
     private static final String FIELD_MASK = String.join(",",
@@ -50,13 +53,15 @@ public class NearbySearchService
             "places.currentOpeningHours.openNow",
             "places.primaryType",
             "places.primaryTypeDisplayName",
-            "places.googleMapsUri");
+            "places.googleMapsUri",
+            "places.businessStatus",
+            "places.nationalPhoneNumber");
 
     // 第一層:請 Google 排除「主要類型」是這些的地點(例如公園裡有附設餐廳,類型會同時有 park 和 restaurant)
     private static final List<String> EXCLUDED_PRIMARY_TYPES = List.of(
             "park", "tourist_attraction", "amusement_park", "hotel", "lodging",
             "shopping_mall", "department_store", "supermarket", "convenience_store",
-            "movie_theater", "night_club", "gym");
+            "movie_theater", "night_club", "gym", "catering_service");
 
     // 第二層:主要類型不是 xxx_restaurant 的話,只有在這份「餐飲類」名單裡才留下
     private static final Set<String> FOOD_TYPES = Set.of(
@@ -120,11 +125,14 @@ public class NearbySearchService
             throw new ExternalApiException("後端還沒設定 Google 金鑰");
         }
 
-        // 3. 檢查次數,沒超過才 +1(先記再打,就算 Google 失敗也算一次,比較保險)
-        countCall();
+        // 3. 檢查次數,沒超過才記下來(先記再打,就算 Google 失敗也算,比較保險)
+        //    一次搜尋 = 呼叫 Google 2 次(熱門 + 最近)
+        countSearch(GOOGLE_CALLS_PER_SEARCH);
 
-        // 4. 呼叫 Google
-        List<NearbyPlace> places = callGoogle(lat, lng, radius);
+        // 4. 呼叫 Google 兩次:熱門前 20 間 + 最近的 20 間,合併後去掉重複
+        List<NearbyPlace> popular = callGoogle(lat, lng, radius, "POPULARITY");
+        List<NearbyPlace> nearest = callGoogle(lat, lng, radius, "DISTANCE");
+        List<NearbyPlace> places = mergeWithoutDuplicates(popular, nearest);
 
         // 5. 存進快取(同一個 key 已經有舊資料就覆蓋)
         SearchCache cache = cached.orElse(new SearchCache());
@@ -136,10 +144,27 @@ public class NearbySearchService
         return places;
     }
 
-    private List<NearbyPlace> callGoogle(double lat, double lng, int radius)
+    // 把兩份結果合併:先放 first,再放 second 裡還沒出現過的店(用 placeId 判斷是不是同一間)
+    private List<NearbyPlace> mergeWithoutDuplicates(List<NearbyPlace> first, List<NearbyPlace> second)
+    {
+        Map<String, NearbyPlace> merged = new LinkedHashMap<>();
+        for (NearbyPlace p : first)
+        {
+            merged.putIfAbsent(p.placeId(), p);
+        }
+        for (NearbyPlace p : second)
+        {
+            merged.putIfAbsent(p.placeId(), p);
+        }
+        return new ArrayList<>(merged.values());
+    }
+
+    // rankPreference:POPULARITY = 照熱門程度排,DISTANCE = 照距離排
+    private List<NearbyPlace> callGoogle(double lat, double lng, int radius, String rankPreference)
     {
         Map<String, Object> body = Map.of(
                 "includedTypes", List.of("restaurant"),
+                "rankPreference", rankPreference,
                 "excludedPrimaryTypes", EXCLUDED_PRIMARY_TYPES,
                 "maxResultCount", 20,
                 "languageCode", "zh-TW",
@@ -173,8 +198,41 @@ public class NearbySearchService
         }
         return response.places().stream()
                 .filter(p -> isFoodPlace(p.primaryType()))
+                .filter(this::isStillOpenForBusiness)
+                .filter(this::hasPhone)
+                .filter(this::isNotCateringOnly)
                 .map(this::toNearbyPlace)
                 .toList();
+    }
+
+    // 排除停止營業的店:Google 標成「暫停營業」或「永久停業」的,
+    // 還有店名裡自己寫了「暫休」「歇業」之類的(有些店只改名字,沒改 Google 的狀態)
+    private static final List<String> CLOSED_NAME_WORDS = List.of("暫休", "暫停營業", "停止營業", "歇業", "停業");
+
+    private boolean isStillOpenForBusiness(GooglePlacesResponse.Place p)
+    {
+        if (p.businessStatus() != null && !p.businessStatus().equals("OPERATIONAL"))
+        {
+            return false;
+        }
+        String name = p.displayName() != null ? p.displayName().text() : "";
+        return CLOSED_NAME_WORDS.stream().noneMatch(name::contains);
+    }
+
+    // 沒有電話的不顯示
+    private boolean hasPhone(GooglePlacesResponse.Place p)
+    {
+        return p.nationalPhoneNumber() != null && !p.nationalPhoneNumber().isBlank();
+    }
+
+    // 只接團餐的不顯示:Google 類型是 catering_service(外燴服務)的,上面已經請 Google 排除;
+    // 這裡再用店名檢查一次(很多團膳業者類型還是標成 restaurant)
+    private static final List<String> CATERING_NAME_WORDS = List.of("團膳", "團餐", "外燴");
+
+    private boolean isNotCateringOnly(GooglePlacesResponse.Place p)
+    {
+        String name = p.displayName() != null ? p.displayName().text() : "";
+        return CATERING_NAME_WORDS.stream().noneMatch(name::contains);
     }
 
     // 主要類型是餐飲類才留下;Google 沒給主要類型的,因為是用 restaurant 搜到的,也留下
@@ -185,33 +243,35 @@ public class NearbySearchService
                 || FOOD_TYPES.contains(primaryType);
     }
 
-    // 查詢今天、這個月已經呼叫 Google 幾次(用快取的搜尋不算)
+    // 查詢今天搜尋了幾次、這個月呼叫了 Google 幾次(用快取的搜尋都不算)
     public UsageInfo getUsage()
     {
         LocalDate today = LocalDate.now(TAIPEI);
-        int todayCount = usageRepository.findById(today).map(ApiUsage::getCallCount).orElse(0);
+        int todayCount = usageRepository.findById(today).map(ApiUsage::getSearchCount).orElse(0);
         long monthCount = usageRepository.sumCallCountSince(today.withDayOfMonth(1));
         return new UsageInfo(todayCount, dailyLimit, monthCount, monthlyLimit);
     }
 
     // synchronized:同時有兩個請求進來時,一個一個處理,次數才不會算錯
-    private synchronized void countCall()
+    // 每日上限算「搜尋次數」;每月上限算「呼叫 Google 的次數」(Google 是照呼叫次數算錢的)
+    private synchronized void countSearch(int googleCalls)
     {
         LocalDate today = LocalDate.now(TAIPEI);
 
         long usedThisMonth = usageRepository.sumCallCountSince(today.withDayOfMonth(1));
-        if (usedThisMonth >= monthlyLimit)
+        if (usedThisMonth + googleCalls > monthlyLimit)
         {
             throw new TooManyRequestsException("這個月的搜尋次數已用完(每月 " + monthlyLimit + " 次),下個月再試");
         }
 
         ApiUsage usage = usageRepository.findById(today).orElse(new ApiUsage(today));
-        if (usage.getCallCount() >= dailyLimit)
+        if (usage.getSearchCount() >= dailyLimit)
         {
             throw new TooManyRequestsException("今天的搜尋次數已用完(每天 " + dailyLimit + " 次),明天再試");
         }
 
-        usage.setCallCount(usage.getCallCount() + 1);
+        usage.setSearchCount(usage.getSearchCount() + 1);
+        usage.setCallCount(usage.getCallCount() + googleCalls);
         usageRepository.save(usage);
     }
 
