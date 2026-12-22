@@ -29,4 +29,19 @@ class CategoryMapperTest
         assertEquals("其他", CategoryMapper.toCategory("restaurant", "餐廳"));
         assertEquals("其他", CategoryMapper.toCategory(null, null));
     }
+
+    @Test
+    void storeNameComesFirst()
+    {
+        // Google 類型標錯時,用店名修正
+        assertEquals("麵食", CategoryMapper.toCategory("A6263吳姳麵館", "seafood_restaurant", "海鮮餐廳"));
+        assertEquals("小吃店", CategoryMapper.toCategory("三坑菜頭滷", "japanese_restaurant", "日本料理餐廳"));
+        assertEquals("火鍋", CategoryMapper.toCategory("五味臭臭鍋 東信店", "restaurant", "餐廳"));
+        assertEquals("素食", CategoryMapper.toCategory("龍記健康素食", "restaurant", "餐廳"));
+        assertEquals("小吃店", CategoryMapper.toCategory("法院前焢肉飯", "restaurant", "餐廳"));
+        assertEquals("早午餐", CategoryMapper.toCategory("基隆崁仔頂火烤三明治", "restaurant", "餐廳"));
+        // 店名看不出來,就照 Google 類型
+        assertEquals("中式", CategoryMapper.toCategory("胡子老爹", "chinese_restaurant", "中式餐廳"));
+        assertEquals("其他", CategoryMapper.toCategory("源士林", "restaurant", "餐廳"));
+    }
 }

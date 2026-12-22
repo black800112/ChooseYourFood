@@ -41,28 +41,62 @@ public final class CategoryMapper
             new Rule("咖啡茶飲", List.of("cafe", "coffee", "tea", "juice", "bubble", "咖啡", "茶", "飲料", "果汁")),
             new Rule("酒吧", List.of("bar", "pub", "wine", "beer", "酒吧", "酒館")));
 
+    // 店名規則:店名裡的字最能看出賣什麼(例如「吳姳麵館」),所以最先比對。
+    // Google 的類型有時候標錯(例如把麵館標成海鮮餐廳),用店名可以修正。
+    // 這裡只放「意思很明確」的詞,避免像「川」「茶」這種單一個字誤判
+    private static final List<Rule> NAME_RULES = List.of(
+            new Rule("早午餐", List.of("早午餐", "早餐", "三明治", "豆漿", "蛋餅")),
+            new Rule("火鍋", List.of("火鍋", "鍋物", "麻辣鍋", "臭臭鍋", "涮涮鍋", "羊肉爐", "薑母鴨")),
+            new Rule("燒烤", List.of("燒肉", "燒烤", "烤肉", "串燒", "碳烤", "炭烤")),
+            new Rule("吃到飽", List.of("吃到飽", "自助餐")),
+            new Rule("素食", List.of("素食", "蔬食")),
+            new Rule("甜點", List.of("甜點", "蛋糕", "豆花", "剉冰", "蒟蒻")),
+            new Rule("日式", List.of("拉麵", "壽司", "居酒屋", "丼", "日式")),
+            new Rule("韓式", List.of("韓式", "韓國")),
+            new Rule("泰式", List.of("泰式", "泰國")),
+            new Rule("越式", List.of("越式", "越南")),
+            new Rule("麵食", List.of("麵館", "麵店", "牛肉麵", "麵線", "炒麵", "水餃", "餃子", "鍋貼")),
+            new Rule("小吃店", List.of("小吃", "滷味", "菜頭滷", "肉焿", "肉羹", "滷肉飯", "魯肉飯", "焢肉飯", "爌肉飯",
+                    "油飯", "炒飯", "便當", "水煎包", "蔥油餅", "大腸")),
+            new Rule("速食", List.of("麥當勞", "肯德基", "摩斯", "漢堡")),
+            new Rule("義式", List.of("義大利麵", "披薩")),
+            new Rule("美式", List.of("牛排")),
+            new Rule("海鮮", List.of("海鮮", "海產", "鮮魚", "魚片")),
+            new Rule("咖啡茶飲", List.of("咖啡", "茶飲", "手搖")));
+
     private CategoryMapper()
     {
     }
 
-    // 先用英文類型代碼比對(比較準);比不到再用中文類型名稱比對;都比不到就是「其他」
-    public static String toCategory(String primaryType, String displayName)
+    // 比對順序:1. 店名 2. Google 英文類型代碼 3. Google 中文類型名稱;都比不到就是「其他」
+    public static String toCategory(String storeName, String primaryType, String displayName)
     {
-        String found = match(primaryType == null ? null : primaryType.toLowerCase(Locale.ROOT));
+        String found = match(NAME_RULES, storeName);
         if (found == null)
         {
-            found = match(displayName);
+            found = toCategory(primaryType, displayName);
+        }
+        return found;
+    }
+
+    // 只用 Google 的類型比對(英文代碼比較準,先比;比不到再用中文類型名稱)
+    public static String toCategory(String primaryType, String displayName)
+    {
+        String found = match(RULES, primaryType == null ? null : primaryType.toLowerCase(Locale.ROOT));
+        if (found == null)
+        {
+            found = match(RULES, displayName);
         }
         return found != null ? found : "其他";
     }
 
-    private static String match(String text)
+    private static String match(List<Rule> rules, String text)
     {
         if (text == null || text.isBlank())
         {
             return null;
         }
-        for (Rule rule : RULES)
+        for (Rule rule : rules)
         {
             for (String keyword : rule.keywords())
             {

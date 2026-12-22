@@ -34,8 +34,13 @@ public class FavoriteRestaurantService
         return repository.save(restaurant);
     }
 
-    public void deleteById(Long id) 
+    public void deleteById(Long id)
     {
+        // 找不到這筆就回 404,不然刪不存在的資料也會顯示成功
+        if (!repository.existsById(id))
+        {
+            throw new NotFoundException("找不到這間餐廳,可能已經被刪除了");
+        }
         repository.deleteById(id);
     }
 

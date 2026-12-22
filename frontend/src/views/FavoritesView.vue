@@ -1,5 +1,6 @@
 <script setup>
 import { ref, onMounted } from 'vue'
+import { ElMessage } from 'element-plus'
 import { useFavoritesStore } from '../stores/favorites'
 
 // 餐廳清單和新增、刪除、修改,都交給 store 處理
@@ -43,6 +44,27 @@ async function addRestaurant() {
         errorMessage.value = '無法連線到後端'
       }
     }
+  }
+}
+
+async function removeRestaurant(r) {
+  try {
+    await store.removeRestaurant(r.id)
+    ElMessage.success(`已刪除「${r.name}」`)
+  } catch (error) {
+    if (error.response && error.response.status === 404) {
+      // 已經被刪掉了(例如在別的分頁刪過),重新載入清單
+      ElMessage.warning(error.response.data)
+      await store.loadRestaurants()
+    } else if (error.response) {
+      ElMessage.error(error.response.data)
+    } else {
+      ElMessage.error('無法連線到後端')
+    }
+  }
+  // 刪掉的剛好是正在編輯的那一筆,就把表單清空
+  if (editingId.value === r.id) {
+    clearForm()
   }
 }
 
@@ -162,7 +184,7 @@ function startEdit(r) {
       <el-table-column label="操作" width="150">
         <template #default="{ row }">
           <el-button size="small" @click="startEdit(row)">編輯</el-button>
-          <el-button size="small" type="danger" @click="store.removeRestaurant(row.id)">刪除</el-button>
+          <el-button size="small" type="danger" @click="removeRestaurant(row)">刪除</el-button>
         </template>
       </el-table-column>
     </el-table>

@@ -21,12 +21,18 @@ public record GooglePlacesResponse(List<Place> places)
             Text primaryTypeDisplayName,
             String googleMapsUri,
             String businessStatus, // OPERATIONAL 營業中、CLOSED_TEMPORARILY 暫停營業、CLOSED_PERMANENTLY 永久停業
-            String nationalPhoneNumber) // 店家電話,例如 02 2345 6789
+            String nationalPhoneNumber, // 店家電話,例如 02 2345 6789
+            LatLng location) // 店家的經緯度
     {
     }
 
     @JsonIgnoreProperties(ignoreUnknown = true)
     public record Text(String text)
+    {
+    }
+
+    @JsonIgnoreProperties(ignoreUnknown = true)
+    public record LatLng(Double latitude, Double longitude)
     {
     }
 

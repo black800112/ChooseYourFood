@@ -6,6 +6,7 @@ import { searchNearby, getUsage } from '../api/nearby'
 export const useNearbyStore = defineStore('nearby', () => {
   const results = ref([])
   const radius = ref(2000)
+  const searchKeyword = ref('') // 想吃什麼(選填),例如「火鍋」;跟下面篩選用的 keyword 不一樣
   const searched = ref(false)
   const usage = ref(null) // 搜尋次數,例如 { todayCount: 3, dailyLimit: 50, monthCount: 12, monthlyLimit: 950 }
 
@@ -36,7 +37,7 @@ export const useNearbyStore = defineStore('nearby', () => {
   })
 
   async function search(lat, lng) {
-    const res = await searchNearby(lat, lng, radius.value)
+    const res = await searchNearby(lat, lng, radius.value, searchKeyword.value.trim())
     results.value = res.data
     searched.value = true
   }
@@ -46,5 +47,5 @@ export const useNearbyStore = defineStore('nearby', () => {
     usage.value = res.data
   }
 
-  return { usage, loadUsage, results, radius, searched, keyword, filterCategory, filterPrice, openNowOnly, hasPhoneOnly, categories, filteredResults, search }
+  return { usage, loadUsage, results, radius, searchKeyword, searched, keyword, filterCategory, filterPrice, openNowOnly, hasPhoneOnly, categories, filteredResults, search }
 })
