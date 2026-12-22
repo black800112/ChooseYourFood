@@ -80,6 +80,7 @@ public class NearbySearchService
     private final int cacheHours;
     private final ApiUsageRepository usageRepository;
     private final SearchCacheRepository cacheRepository;
+    private final SearchCacheCleaner cacheCleaner;
     private final JsonMapper jsonMapper;
     private final RestClient restClient = RestClient.create();
 
@@ -91,6 +92,7 @@ public class NearbySearchService
             @Value("${google.places.cache-hours}") int cacheHours,
             ApiUsageRepository usageRepository,
             SearchCacheRepository cacheRepository,
+            SearchCacheCleaner cacheCleaner,
             JsonMapper jsonMapper)
     {
         this.apiKey = apiKey;
@@ -99,6 +101,7 @@ public class NearbySearchService
         this.cacheHours = cacheHours;
         this.usageRepository = usageRepository;
         this.cacheRepository = cacheRepository;
+        this.cacheCleaner = cacheCleaner;
         this.jsonMapper = jsonMapper;
     }
 
@@ -142,6 +145,8 @@ public class NearbySearchService
 
         // 3. 檢查次數,沒超過才記下來(先記再打,就算 Google 失敗也算,比較保險)
         // 4. 呼叫 Google
+        //    呼叫前順便清掉過期快取:上線後凌晨 4 點後端可能在休眠,定時清理不一定會執行
+        cleanExpiredCache();
         List<NearbyPlace> places;
         if (kw.isEmpty())
         {
@@ -166,6 +171,19 @@ public class NearbySearchService
         cacheRepository.save(cache);
 
         return places;
+    }
+
+    // 清快取失敗(例如資料庫一時忙碌)不影響搜尋,記下錯誤就好
+    private void cleanExpiredCache()
+    {
+        try
+        {
+            cacheCleaner.deleteExpiredCache();
+        }
+        catch (RuntimeException e)
+        {
+            log.warn("清除過期快取失敗:{}", e.getMessage());
+        }
     }
 
     // 把兩份結果合併:先放 first,再放 second 裡還沒出現過的店(用 placeId 判斷是不是同一間)
