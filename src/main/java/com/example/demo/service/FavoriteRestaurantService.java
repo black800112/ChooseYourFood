@@ -1,6 +1,7 @@
 package com.example.demo.service;
 
 import org.springframework.stereotype.Service;
+import com.example.demo.dto.FavoriteRequest;
 import com.example.demo.entity.FavoriteRestaurant;
 import com.example.demo.exception.DuplicateException;
 import com.example.demo.exception.NotFoundException;
@@ -24,14 +25,29 @@ public class FavoriteRestaurantService
         return repository.findAll();
     }
 
-    public FavoriteRestaurant save(FavoriteRestaurant restaurant) {
+    public FavoriteRestaurant save(FavoriteRequest request) {
         // 1. 如果 googlePlaceId 已經存在,就報錯
-        if (restaurant.getGooglePlaceId() != null && repository.existsByGooglePlaceId(restaurant.getGooglePlaceId())) 
+        if (request.googlePlaceId() != null && repository.existsByGooglePlaceId(request.googlePlaceId())) 
             {
             throw new DuplicateException("重複收藏");
             }
-        // 2. 否則存進資料庫並回傳
+        // 2. 建一筆「新的」資料(id 是 null),再把前端傳來的欄位放進去。
+        //    id 由資料庫產生,所以一定是新增,不會蓋掉舊資料
+        FavoriteRestaurant restaurant = new FavoriteRestaurant();
+        restaurant.setGooglePlaceId(request.googlePlaceId());
+        copyFields(request, restaurant);
         return repository.save(restaurant);
+    }
+
+    // 把前端可以改的欄位,從 request 複製到資料表的物件上(新增、修改共用)
+    private void copyFields(FavoriteRequest request, FavoriteRestaurant restaurant)
+    {
+        restaurant.setName(request.name());
+        restaurant.setAddress(request.address());
+        restaurant.setCategory(request.category());
+        restaurant.setPriceLevel(request.priceLevel());
+        restaurant.setMapsUrl(request.mapsUrl());
+        restaurant.setNote(request.note());
     }
 
     public void deleteById(Long id)
@@ -44,25 +60,13 @@ public class FavoriteRestaurantService
         repository.deleteById(id);
     }
 
-    public FavoriteRestaurant update(Long id, FavoriteRestaurant updatedRestaurant) 
+    // 修改:googlePlaceId 不讓改(它代表「這筆是從哪間 Google 店家收藏的」)
+    public FavoriteRestaurant update(Long id, FavoriteRequest request) 
     {
-        Optional<FavoriteRestaurant> existingRestaurantOpt = repository.findById(id);
-        if (existingRestaurantOpt.isPresent()) 
-        {
-            FavoriteRestaurant existingRestaurant = existingRestaurantOpt.get();
-            existingRestaurant.setName(updatedRestaurant.getName());
-            existingRestaurant.setAddress(updatedRestaurant.getAddress());
-            existingRestaurant.setCategory(updatedRestaurant.getCategory());
-            existingRestaurant.setPriceLevel(updatedRestaurant.getPriceLevel());
-            existingRestaurant.setMapsUrl(updatedRestaurant.getMapsUrl());
-            existingRestaurant.setNote(updatedRestaurant.getNote());
-
-            return repository.save(existingRestaurant);
-        } 
-        else 
-        {
-            throw new NotFoundException("Restaurant not found with id: " + id);
-        }
+        FavoriteRestaurant existingRestaurant = repository.findById(id)
+                .orElseThrow(() -> new NotFoundException("找不到這間餐廳,可能已經被刪除了"));
+        copyFields(request, existingRestaurant);
+        return repository.save(existingRestaurant);
     }
 
     public FavoriteRestaurant findById(Long id)

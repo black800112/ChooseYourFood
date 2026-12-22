@@ -8,6 +8,7 @@ import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
+import com.example.demo.dto.FavoriteRequest;
 import com.example.demo.entity.FavoriteRestaurant;
 import com.example.demo.service.FavoriteRestaurantService;
 
@@ -16,7 +17,6 @@ import jakarta.validation.Valid;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.PutMapping;
-import org.springframework.web.bind.annotation.RequestParam;
 
 
 
@@ -39,9 +39,9 @@ public class FavoriteRestaurantController
     }
 
     @PostMapping
-    public FavoriteRestaurant create(@Valid @RequestBody FavoriteRestaurant restaurant) 
+    public FavoriteRestaurant create(@Valid @RequestBody FavoriteRequest request) 
     {
-        return service.save(restaurant);
+        return service.save(request);
     }
 
     @DeleteMapping("/{id}")
@@ -51,9 +51,9 @@ public class FavoriteRestaurantController
     }
 
     @PutMapping("/{id}")
-    public FavoriteRestaurant update(@PathVariable Long id, @Valid @RequestBody FavoriteRestaurant restaurant) 
+    public FavoriteRestaurant update(@PathVariable Long id, @Valid @RequestBody FavoriteRequest request) 
     {
-    return service.update(id, restaurant);
+    return service.update(id, request);
     }
 
     @GetMapping("/{id}")
