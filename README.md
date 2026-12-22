@@ -1,1 +1,111 @@
-# ChooseYourFood
+# 食物挑選器 ChooseYourFood
+
+不知道今天要吃什麼的時候，可以用這個網站搜尋附近的餐廳、篩選，再隨機抽一間。喜歡的店可以收進「我的口袋名單」。
+
+## 功能
+
+- **搜尋附近餐廳**：用目前位置搜尋 500 公尺～5 公里內的餐廳（Google Places API）
+  - 同時抓「熱門」和「最近」兩份結果，合併並去掉重複的店
+  - 自動排除停止營業、只接團餐的店，以及公園、飯店等不是餐廳的地點
+  - 類別整理成中式、台式、日式、泰式、小吃店、燒烤、火鍋等常見分類
+- **篩選搜尋結果**：關鍵字、類別、價位、只看營業中、只看有電話的店
+- **搜尋結果顯示電話**：用手機點電話可以直接撥號
+- **今天吃什麼**：從篩選後的搜尋結果隨機抽一間
+- **我的口袋名單**：新增、編輯、刪除、篩選；搜尋結果可以一鍵收藏
+- **節省 Google 用量**
+  - 同一個位置 24 小時內再搜尋，直接用存起來的結果，不呼叫 Google
+  - 每天最多搜尋 15 次，每月最多呼叫 Google 950 次，不超過免費額度
+
+## 使用技術
+
+| 部分 | 技術 |
+| --- | --- |
+| 前端 | Vue 3、Vite、Element Plus、Vue Router、Pinia、axios |
+| 後端 | Spring Boot 4（Java 21）、Spring Data JPA、Lombok |
+| 資料庫 | MySQL |
+| 外部服務 | Google Places API (New) |
+
+## 需要先安裝
+
+- Java 21
+- Node.js 20.19 以上（或 22.12 以上）
+- MySQL 8
+
+## 啟動方式
+
+### 1. 建立資料庫
+
+```sql
+CREATE DATABASE choose_your_food;
+```
+
+資料表不用自己建，後端啟動時會自動建立。
+
+資料庫的連線網址和帳號密碼設定在 `src/main/resources/application.properties`，預設是本機 `localhost:3306`、帳號 `root`、沒有密碼。跟你的 MySQL 不一樣的話，改成你自己的。
+
+### 2. 設定 Google 金鑰
+
+1. 到 [Google Cloud Console](https://console.cloud.google.com/) 啟用 **Places API (New)**，建立一把 API 金鑰。
+2. 在專案根目錄建立 `.env` 檔，內容如下：
+
+```
+GOOGLE_PLACES_API_KEY=你的金鑰
+```
+
+`.env` 已經寫在 `.gitignore` 裡，不會被上傳到 GitHub。**金鑰請不要寫進程式碼或 commit。**
+
+沒有金鑰的話，網站其他功能都能用，只有「搜尋附近餐廳」會顯示錯誤。
+
+### 3. 啟動後端
+
+在專案根目錄執行：
+
+```bash
+./mvnw spring-boot:run
+```
+
+後端會在 http://localhost:8080 啟動。
+
+### 4. 啟動前端
+
+另外開一個終端機：
+
+```bash
+cd frontend
+npm install
+npm run dev
+```
+
+打開 http://localhost:5173 就能使用。
+
+## API 一覽
+
+| 方法 | 網址 | 說明 |
+| --- | --- | --- |
+| GET | `/api/favorites` | 取得口袋名單 |
+| GET | `/api/favorites/{id}` | 取得一間收藏 |
+| POST | `/api/favorites` | 新增收藏 |
+| PUT | `/api/favorites/{id}` | 修改收藏 |
+| DELETE | `/api/favorites/{id}` | 刪除收藏 |
+| GET | `/api/nearby?lat=&lng=&radius=` | 搜尋附近餐廳（radius 單位是公尺，500～5000） |
+| GET | `/api/nearby/usage` | 查詢今天已搜尋次數 |
+
+## 專案結構
+
+```
+ChooseYourFood/
+├── src/main/java/com/example/demo/
+│   ├── controller/   接收前端請求
+│   ├── service/      主要邏輯（搜尋、快取、次數上限、類別整理）
+│   ├── repository/   讀寫資料庫
+│   ├── entity/       資料表對應的類別
+│   ├── dto/          傳送資料用的類別
+│   ├── exception/    錯誤處理
+│   └── config/       CORS 設定
+└── frontend/src/
+    ├── views/        頁面
+    ├── components/   畫面元件
+    ├── stores/       Pinia 狀態管理
+    ├── api/          呼叫後端
+    └── router/       路由
+```

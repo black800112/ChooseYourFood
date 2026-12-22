@@ -199,7 +199,6 @@ public class NearbySearchService
         return response.places().stream()
                 .filter(p -> isFoodPlace(p.primaryType()))
                 .filter(this::isStillOpenForBusiness)
-                .filter(this::hasPhone)
                 .filter(this::isNotCateringOnly)
                 .map(this::toNearbyPlace)
                 .toList();
@@ -217,12 +216,6 @@ public class NearbySearchService
         }
         String name = p.displayName() != null ? p.displayName().text() : "";
         return CLOSED_NAME_WORDS.stream().noneMatch(name::contains);
-    }
-
-    // 沒有電話的不顯示
-    private boolean hasPhone(GooglePlacesResponse.Place p)
-    {
-        return p.nationalPhoneNumber() != null && !p.nationalPhoneNumber().isBlank();
     }
 
     // 只接團餐的不顯示:Google 類型是 catering_service(外燴服務)的,上面已經請 Google 排除;
@@ -291,7 +284,8 @@ public class NearbySearchService
                 toPriceNumber(p.priceLevel()),
                 openNow,
                 category,
-                p.googleMapsUri());
+                p.googleMapsUri(),
+                p.nationalPhoneNumber()); // 電話傳給前端,「只看有電話的店」由使用者在前端自己勾選
     }
 
     // Google 的價位是文字(例如 PRICE_LEVEL_MODERATE),轉成我們資料表用的 1~4

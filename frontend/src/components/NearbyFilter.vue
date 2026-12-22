@@ -9,10 +9,10 @@ const store = useNearbyStore()
   <el-card class="block">
     <template #header>篩選搜尋結果</template>
     <el-row :gutter="16">
-      <el-col :span="8">
+      <el-col :span="7">
         <el-input v-model="store.keyword" placeholder="關鍵字(名稱、地址)" clearable />
       </el-col>
-      <el-col :span="6">
+      <el-col :span="5">
         <el-select v-model="store.filterCategory" :empty-values="[null, undefined]">
           <template #prefix>類別</template>
           <el-option label="不限" value="" />
@@ -29,8 +29,9 @@ const store = useNearbyStore()
           <el-option label="$$$$" :value="4" />
         </el-select>
       </el-col>
-      <el-col :span="5" class="center">
+      <el-col :span="7" class="center">
         <el-checkbox v-model="store.openNowOnly">只看營業中</el-checkbox>
+        <el-checkbox v-model="store.hasPhoneOnly">只看有電話的店</el-checkbox>
       </el-col>
     </el-row>
   </el-card>

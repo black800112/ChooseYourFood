@@ -10,6 +10,7 @@ public record NearbyPlace(
         Integer priceLevel,
         Boolean openNow,
         String category,
-        String mapsUrl)
+        String mapsUrl,
+        String phone)
 {
 }

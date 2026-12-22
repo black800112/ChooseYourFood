@@ -76,6 +76,13 @@ async function addToFavorites(place) {
           <span v-else>-</span>
         </template>
       </el-table-column>
+      <el-table-column label="電話" width="130">
+        <template #default="{ row }">
+          <!-- tel: 連結:用手機點會直接撥號 -->
+          <el-link v-if="row.phone" :href="`tel:${row.phone.replace(/\s/g, '')}`" type="primary">{{ row.phone }}</el-link>
+          <span v-else>-</span>
+        </template>
+      </el-table-column>
       <el-table-column prop="address" label="地址" min-width="180" />
       <el-table-column label="收藏" width="100">
         <template #default="{ row }">

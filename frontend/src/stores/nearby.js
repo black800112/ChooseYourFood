@@ -14,6 +14,7 @@ export const useNearbyStore = defineStore('nearby', () => {
   const filterCategory = ref('')
   const filterPrice = ref('')
   const openNowOnly = ref(false)
+  const hasPhoneOnly = ref(false) // 只看有電話的店(預設不勾,沒電話的小店也會顯示)
 
   const categories = computed(() => {
     const list = [...new Set(results.value.map((p) => p.category).filter(Boolean))]
@@ -27,9 +28,10 @@ export const useNearbyStore = defineStore('nearby', () => {
       const matchCategory = !filterCategory.value || p.category === filterCategory.value
       const matchPrice = !filterPrice.value || p.priceLevel === filterPrice.value
       const matchOpen = !openNowOnly.value || p.openNow === true
+      const matchPhone = !hasPhoneOnly.value || !!p.phone
       const text = `${p.name} ${p.address || ''}`.toLowerCase()
       const matchKeyword = !kw || text.includes(kw)
-      return matchCategory && matchPrice && matchOpen && matchKeyword
+      return matchCategory && matchPrice && matchOpen && matchPhone && matchKeyword
     })
   })
 
@@ -44,5 +46,5 @@ export const useNearbyStore = defineStore('nearby', () => {
     usage.value = res.data
   }
 
-  return { usage, loadUsage, results, radius, searched, keyword, filterCategory, filterPrice, openNowOnly, categories, filteredResults, search }
+  return { usage, loadUsage, results, radius, searched, keyword, filterCategory, filterPrice, openNowOnly, hasPhoneOnly, categories, filteredResults, search }
 })
