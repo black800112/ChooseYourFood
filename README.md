@@ -79,6 +79,15 @@ npm run dev
 
 打開 http://localhost:5173 就能使用。
 
+## 執行測試
+
+```bash
+./mvnw test
+```
+
+- `CategoryMapperTest`：檢查店家類別整理得對不對
+- `NearbySearchServiceTest`：檢查搜尋的快取、每日／每月次數上限、參數檢查（用 Mockito 模擬資料庫，不會呼叫 Google）
+
 ## API 一覽
 
 | 方法 | 網址 | 說明 |
