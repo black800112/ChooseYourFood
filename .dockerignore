@@ -1,0 +1,14 @@
+# 打包 Docker 映像檔時「不要」複製進去的檔案
+# .env 有 Google 金鑰,絕對不能放進映像檔(上線時金鑰改在 Render 的環境變數設定)
+.env
+
+# 前端另外部署到 Netlify,後端用不到
+frontend/
+
+# 編譯產物、Git 紀錄、編輯器設定、說明文件
+target/
+.git/
+.vscode/
+.idea/
+.DS_Store
+*.md
