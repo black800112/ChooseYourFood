@@ -79,6 +79,21 @@ npm run dev
 
 打開 http://localhost:5173 就能使用。
 
+## 環境變數（上線時設定）
+
+在自己電腦上開發時不用設定，全部使用預設值。上線時到部署平台的設定頁填寫：
+
+| 名稱 | 用在 | 說明 | 預設值 |
+| --- | --- | --- | --- |
+| `GOOGLE_PLACES_API_KEY` | 後端 | Google 金鑰 | （空白） |
+| `DB_URL` | 後端 | 資料庫連線網址 | 本機 MySQL |
+| `DB_USERNAME` | 後端 | 資料庫帳號 | `root` |
+| `DB_PASSWORD` | 後端 | 資料庫密碼 | （空白） |
+| `PORT` | 後端 | 後端埠號（部署平台通常會自動設定） | `8080` |
+| `SHOW_SQL` | 後端 | 是否在紀錄印出 SQL，上線建議 `false` | `true` |
+| `CORS_ORIGINS` | 後端 | 允許呼叫後端的前端網址，多個用逗號分開 | `http://localhost:5173` |
+| `VITE_API_BASE_URL` | 前端 | 後端網址（建置時寫入） | `http://localhost:8080/api` |
+
 ## 執行測試
 
 ```bash
