@@ -42,10 +42,23 @@ export const useNearbyStore = defineStore('nearby', () => {
     searched.value = true
   }
 
+  // 登出時清空(換人登入時不會看到上一個人的搜尋結果)
+  function reset() {
+    results.value = []
+    searched.value = false
+    usage.value = null
+    searchKeyword.value = ''
+    keyword.value = ''
+    filterCategory.value = ''
+    filterPrice.value = ''
+    openNowOnly.value = false
+    hasPhoneOnly.value = false
+  }
+
   async function loadUsage() {
     const res = await getUsage()
     usage.value = res.data
   }
 
-  return { usage, loadUsage, results, radius, searchKeyword, searched, keyword, filterCategory, filterPrice, openNowOnly, hasPhoneOnly, categories, filteredResults, search }
+  return { reset, usage, loadUsage, results, radius, searchKeyword, searched, keyword, filterCategory, filterPrice, openNowOnly, hasPhoneOnly, categories, filteredResults, search }
 })

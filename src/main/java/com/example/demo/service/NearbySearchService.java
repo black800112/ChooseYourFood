@@ -24,11 +24,13 @@ import com.example.demo.dto.NearbyPlace;
 import com.example.demo.dto.UsageInfo;
 import com.example.demo.entity.ApiUsage;
 import com.example.demo.entity.SearchCache;
+import com.example.demo.entity.UserSearchUsage;
 import com.example.demo.exception.BadRequestException;
 import com.example.demo.exception.ExternalApiException;
 import com.example.demo.exception.TooManyRequestsException;
 import com.example.demo.repository.ApiUsageRepository;
 import com.example.demo.repository.SearchCacheRepository;
+import com.example.demo.repository.UserSearchUsageRepository;
 
 import tools.jackson.core.type.TypeReference;
 import tools.jackson.databind.json.JsonMapper;
@@ -79,6 +81,7 @@ public class NearbySearchService
     private final int monthlyLimit;
     private final int cacheHours;
     private final ApiUsageRepository usageRepository;
+    private final UserSearchUsageRepository userUsageRepository;
     private final SearchCacheRepository cacheRepository;
     private final SearchCacheCleaner cacheCleaner;
     private final JsonMapper jsonMapper;
@@ -91,6 +94,7 @@ public class NearbySearchService
             @Value("${google.places.monthly-limit}") int monthlyLimit,
             @Value("${google.places.cache-hours}") int cacheHours,
             ApiUsageRepository usageRepository,
+            UserSearchUsageRepository userUsageRepository,
             SearchCacheRepository cacheRepository,
             SearchCacheCleaner cacheCleaner,
             JsonMapper jsonMapper)
@@ -100,6 +104,7 @@ public class NearbySearchService
         this.monthlyLimit = monthlyLimit;
         this.cacheHours = cacheHours;
         this.usageRepository = usageRepository;
+        this.userUsageRepository = userUsageRepository;
         this.cacheRepository = cacheRepository;
         this.cacheCleaner = cacheCleaner;
         this.jsonMapper = jsonMapper;
@@ -107,7 +112,8 @@ public class NearbySearchService
 
     // keyword 沒填:附近搜尋(熱門 + 最近,呼叫 Google 2 次)
     // keyword 有填:關鍵字搜尋,例如「火鍋」(呼叫 Google 1 次)
-    public List<NearbyPlace> search(double lat, double lng, int radius, String keyword)
+    // userId:目前登入的人(每個人的每日次數分開算)
+    public List<NearbyPlace> search(Long userId, double lat, double lng, int radius, String keyword)
     {
         // 1. 檢查參數
         if (lat < -90 || lat > 90 || lng < -180 || lng > 180)
@@ -151,7 +157,7 @@ public class NearbySearchService
         if (kw.isEmpty())
         {
             // 附近搜尋:熱門前 20 間 + 最近的 20 間,合併後去掉重複
-            countSearch(GOOGLE_CALLS_PER_SEARCH);
+            countSearch(userId, GOOGLE_CALLS_PER_SEARCH);
             List<NearbyPlace> popular = callGoogle(SEARCH_URL, nearbyBody(lat, lng, radius, "POPULARITY"), lat, lng, radius);
             List<NearbyPlace> nearest = callGoogle(SEARCH_URL, nearbyBody(lat, lng, radius, "DISTANCE"), lat, lng, radius);
             places = mergeWithoutDuplicates(popular, nearest);
@@ -159,7 +165,7 @@ public class NearbySearchService
         else
         {
             // 關鍵字搜尋:Google 照「跟關鍵字有多符合」排,最多 20 間
-            countSearch(1);
+            countSearch(userId, 1);
             places = callGoogle(TEXT_SEARCH_URL, textSearchBody(kw, lat, lng, radius), lat, lng, radius);
         }
 
@@ -315,33 +321,40 @@ public class NearbySearchService
                 || FOOD_TYPES.contains(primaryType);
     }
 
-    // 查詢今天搜尋了幾次、這個月呼叫了 Google 幾次(用快取的搜尋都不算)
-    public UsageInfo getUsage()
+    // 查詢「這個人」今天搜尋了幾次、全站這個月呼叫了 Google 幾次(用快取的搜尋都不算)
+    public UsageInfo getUsage(Long userId)
     {
         LocalDate today = LocalDate.now(TAIPEI);
-        int todayCount = usageRepository.findById(today).map(ApiUsage::getSearchCount).orElse(0);
+        int todayCount = userUsageRepository.findByUserIdAndUsageDate(userId, today)
+                .map(UserSearchUsage::getSearchCount).orElse(0);
         long monthCount = usageRepository.sumCallCountSince(today.withDayOfMonth(1));
         return new UsageInfo(todayCount, dailyLimit, monthCount, monthlyLimit);
     }
 
     // synchronized:同時有兩個請求進來時,一個一個處理,次數才不會算錯
-    // 每日上限算「搜尋次數」;每月上限算「呼叫 Google 的次數」(Google 是照呼叫次數算錢的)
-    private synchronized void countSearch(int googleCalls)
+    // 每日上限算「每個人的搜尋次數」;每月上限算「全站呼叫 Google 的次數」(Google 是照呼叫次數算錢的)
+    private synchronized void countSearch(Long userId, int googleCalls)
     {
         LocalDate today = LocalDate.now(TAIPEI);
 
         long usedThisMonth = usageRepository.sumCallCountSince(today.withDayOfMonth(1));
         if (usedThisMonth + googleCalls > monthlyLimit)
         {
-            throw new TooManyRequestsException("這個月的搜尋次數已用完(每月 " + monthlyLimit + " 次),下個月再試");
+            throw new TooManyRequestsException("這個月網站的搜尋次數已用完,下個月再試");
         }
+
+        UserSearchUsage userUsage = userUsageRepository.findByUserIdAndUsageDate(userId, today)
+                .orElse(new UserSearchUsage(userId, today));
+        if (userUsage.getSearchCount() >= dailyLimit)
+        {
+            throw new TooManyRequestsException("你今天的搜尋次數已用完(每人每天 " + dailyLimit + " 次),明天再試");
+        }
+
+        // 記下這個人今天的次數,也記下全站今天的次數(每月上限用)
+        userUsage.setSearchCount(userUsage.getSearchCount() + 1);
+        userUsageRepository.save(userUsage);
 
         ApiUsage usage = usageRepository.findById(today).orElse(new ApiUsage(today));
-        if (usage.getSearchCount() >= dailyLimit)
-        {
-            throw new TooManyRequestsException("今天的搜尋次數已用完(每天 " + dailyLimit + " 次),明天再試");
-        }
-
         usage.setSearchCount(usage.getSearchCount() + 1);
         usage.setCallCount(usage.getCallCount() + googleCalls);
         usageRepository.save(usage);

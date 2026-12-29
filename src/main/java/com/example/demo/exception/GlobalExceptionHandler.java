@@ -38,6 +38,13 @@ public class GlobalExceptionHandler
     return e.getMessage();
     }
 
+    @ExceptionHandler(UnauthorizedException.class)
+    @ResponseStatus(HttpStatus.UNAUTHORIZED)
+    public String handleUnauthorized(UnauthorizedException e)
+    {
+    return e.getMessage();
+    }
+
     @ExceptionHandler(TooManyRequestsException.class)
     @ResponseStatus(HttpStatus.TOO_MANY_REQUESTS)
     public String handleTooManyRequests(TooManyRequestsException e)

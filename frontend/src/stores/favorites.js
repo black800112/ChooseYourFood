@@ -47,7 +47,16 @@ export const useFavoritesStore = defineStore('favorites', () => {
     await loadRestaurants()
   }
 
+  // 登出時清空(換人登入時不會看到上一個人的資料)
+  function reset() {
+    restaurants.value = []
+    filterCategory.value = ''
+    filterPrice.value = ''
+    keyword.value = ''
+  }
+
   return {
+    reset,
     restaurants, filterCategory, filterPrice, keyword, categories, filteredRestaurants,
     loadRestaurants, removeRestaurant, saveRestaurant,
   }

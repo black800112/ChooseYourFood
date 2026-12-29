@@ -19,13 +19,14 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 
 import com.example.demo.dto.NearbyPlace;
-import com.example.demo.entity.ApiUsage;
 import com.example.demo.entity.SearchCache;
+import com.example.demo.entity.UserSearchUsage;
 import com.example.demo.exception.BadRequestException;
 import com.example.demo.exception.ExternalApiException;
 import com.example.demo.exception.TooManyRequestsException;
 import com.example.demo.repository.ApiUsageRepository;
 import com.example.demo.repository.SearchCacheRepository;
+import com.example.demo.repository.UserSearchUsageRepository;
 
 import tools.jackson.databind.json.JsonMapper;
 
@@ -41,8 +42,10 @@ class NearbySearchServiceTest
     private static final double LAT = 25.033;
     private static final double LNG = 121.565;
     private static final int RADIUS = 2000;
+    private static final Long USER_ID = 1L; // 假裝登入的使用者
 
     private ApiUsageRepository usageRepository;
+    private UserSearchUsageRepository userUsageRepository;
     private SearchCacheRepository cacheRepository;
     private SearchCacheCleaner cacheCleaner;
     private JsonMapper jsonMapper;
@@ -53,17 +56,18 @@ class NearbySearchServiceTest
     void setUp()
     {
         usageRepository = mock(ApiUsageRepository.class);
+        userUsageRepository = mock(UserSearchUsageRepository.class);
         cacheRepository = mock(SearchCacheRepository.class);
         cacheCleaner = mock(SearchCacheCleaner.class);
         jsonMapper = JsonMapper.builder().build();
         service = createService("test-key");
     }
 
-    // 建立要測試的 Service:每天 15 次、每月 950 次、快取 24 小時(跟 application.properties 一樣)
+    // 建立要測試的 Service:每人每天 5 次、全站每月 950 次、快取 24 小時
     private NearbySearchService createService(String apiKey)
     {
-        return new NearbySearchService(apiKey, 15, 950, 24,
-                usageRepository, cacheRepository, cacheCleaner, jsonMapper);
+        return new NearbySearchService(apiKey, 5, 950, 24,
+                usageRepository, userUsageRepository, cacheRepository, cacheCleaner, jsonMapper);
     }
 
     // ---------- 快取 ----------
@@ -81,13 +85,13 @@ class NearbySearchServiceTest
         when(cacheRepository.findByCacheKey("25.033_121.565_2000")).thenReturn(Optional.of(cache));
 
         // 執行
-        List<NearbyPlace> result = service.search(LAT, LNG, RADIUS, null);
+        List<NearbyPlace> result = service.search(USER_ID, LAT, LNG, RADIUS, null);
 
         // 檢查:拿到快取裡的那間餐廳
         assertEquals(1, result.size());
         assertEquals("測試麵館", result.get(0).name());
         // 檢查:完全沒碰到次數的資料表(沒算次數),也沒清快取(清快取只在真的要呼叫 Google 前才做)
-        verifyNoInteractions(usageRepository);
+        verifyNoInteractions(usageRepository, userUsageRepository);
         verifyNoInteractions(cacheCleaner);
     }
 
@@ -99,25 +103,26 @@ class NearbySearchServiceTest
         expired.setResultJson("[]");
         expired.setExpiresAt(LocalDateTime.now(TAIPEI).minusHours(1));
         when(cacheRepository.findByCacheKey(any())).thenReturn(Optional.of(expired));
-        givenTodaySearchCount(15);
+        givenTodaySearchCount(5);
 
         // 檢查:沒有用過期的快取,而是去檢查次數(被擋下來)
-        assertThrows(TooManyRequestsException.class, () -> service.search(LAT, LNG, RADIUS, null));
+        assertThrows(TooManyRequestsException.class, () -> service.search(USER_ID, LAT, LNG, RADIUS, null));
     }
 
     // ---------- 次數上限 ----------
 
     @Test
-    void 今天已經搜尋15次_第16次被擋下()
+    void 這個人今天已經搜尋5次_第6次被擋下()
     {
         when(cacheRepository.findByCacheKey(any())).thenReturn(Optional.empty());
-        givenTodaySearchCount(15);
+        givenTodaySearchCount(5);
 
         TooManyRequestsException e = assertThrows(TooManyRequestsException.class,
-                () -> service.search(LAT, LNG, RADIUS, null));
-        assertEquals("今天的搜尋次數已用完(每天 15 次),明天再試", e.getMessage());
+                () -> service.search(USER_ID, LAT, LNG, RADIUS, null));
+        assertEquals("你今天的搜尋次數已用完(每人每天 5 次),明天再試", e.getMessage());
         // 被擋下來的這次不能算進次數裡
         verify(usageRepository, never()).save(any());
+        verify(userUsageRepository, never()).save(any());
     }
 
     @Test
@@ -127,7 +132,7 @@ class NearbySearchServiceTest
         when(cacheRepository.findByCacheKey(any())).thenReturn(Optional.empty());
         when(usageRepository.sumCallCountSince(any())).thenReturn(949L);
 
-        assertThrows(TooManyRequestsException.class, () -> service.search(LAT, LNG, RADIUS, null));
+        assertThrows(TooManyRequestsException.class, () -> service.search(USER_ID, LAT, LNG, RADIUS, null));
         verify(usageRepository, never()).save(any());
     }
 
@@ -136,17 +141,17 @@ class NearbySearchServiceTest
     @Test
     void 半徑太小或太大都會報錯()
     {
-        assertThrows(BadRequestException.class, () -> service.search(LAT, LNG, 100, null));
-        assertThrows(BadRequestException.class, () -> service.search(LAT, LNG, 6000, null));
+        assertThrows(BadRequestException.class, () -> service.search(USER_ID, LAT, LNG, 100, null));
+        assertThrows(BadRequestException.class, () -> service.search(USER_ID, LAT, LNG, 6000, null));
         // 參數錯誤時,連快取和次數都不用查
-        verifyNoInteractions(cacheRepository, usageRepository);
+        verifyNoInteractions(cacheRepository, usageRepository, userUsageRepository);
     }
 
     @Test
     void 經緯度不合理會報錯()
     {
-        assertThrows(BadRequestException.class, () -> service.search(100, LNG, RADIUS, null));
-        assertThrows(BadRequestException.class, () -> service.search(LAT, 200, RADIUS, null));
+        assertThrows(BadRequestException.class, () -> service.search(USER_ID, 100, LNG, RADIUS, null));
+        assertThrows(BadRequestException.class, () -> service.search(USER_ID, LAT, 200, RADIUS, null));
         verifyNoInteractions(cacheRepository, usageRepository);
     }
 
@@ -156,7 +161,7 @@ class NearbySearchServiceTest
         String tooLong = "火".repeat(31);
 
         BadRequestException e = assertThrows(BadRequestException.class,
-                () -> service.search(LAT, LNG, RADIUS, tooLong));
+                () -> service.search(USER_ID, LAT, LNG, RADIUS, tooLong));
         assertEquals("關鍵字最多 30 個字", e.getMessage());
         verifyNoInteractions(cacheRepository, usageRepository);
     }
@@ -167,19 +172,18 @@ class NearbySearchServiceTest
         NearbySearchService noKeyService = createService("");
         when(cacheRepository.findByCacheKey(any())).thenReturn(Optional.empty());
 
-        assertThrows(ExternalApiException.class, () -> noKeyService.search(LAT, LNG, RADIUS, null));
+        assertThrows(ExternalApiException.class, () -> noKeyService.search(USER_ID, LAT, LNG, RADIUS, null));
         // 沒有金鑰就不能搜尋,所以不算次數
-        verifyNoInteractions(usageRepository);
+        verifyNoInteractions(usageRepository, userUsageRepository);
     }
 
-    // 假裝資料庫裡「今天」已經搜尋了 count 次、這個月還沒用多少
+    // 假裝資料庫裡這個人「今天」已經搜尋了 count 次、全站這個月還沒用多少
     private void givenTodaySearchCount(int count)
     {
         LocalDate today = LocalDate.now(TAIPEI);
-        ApiUsage usage = new ApiUsage(today);
-        usage.setSearchCount(count);
-        usage.setCallCount(count * 2);
-        when(usageRepository.findById(today)).thenReturn(Optional.of(usage));
+        UserSearchUsage userUsage = new UserSearchUsage(USER_ID, today);
+        userUsage.setSearchCount(count);
+        when(userUsageRepository.findByUserIdAndUsageDate(USER_ID, today)).thenReturn(Optional.of(userUsage));
         when(usageRepository.sumCallCountSince(any())).thenReturn((long) count * 2);
     }
 }
