@@ -70,6 +70,8 @@ public class SecurityConfig
                         .requestMatchers(HttpMethod.OPTIONS, "/**").permitAll()
                         // 登入本身當然不用先登入
                         .requestMatchers(HttpMethod.POST, "/api/auth/google").permitAll()
+                        // 健康檢查(叫醒後端用)不用登入
+                        .requestMatchers(HttpMethod.GET, "/api/health").permitAll()
                         // 其他全部要登入(搜尋、收藏、次數)
                         .anyRequest().authenticated())
                 // 用 JWT 通行證登入:請求標頭要有 Authorization: Bearer 通行證

@@ -2,6 +2,7 @@
 import { ref, onMounted } from 'vue'
 import { ElMessage } from 'element-plus'
 import { useAuthStore } from '../stores/auth'
+import { errorMessage } from '../api/server'
 
 // Google OAuth 用戶端 ID:不是機密,可以放在前端
 const CLIENT_ID =
@@ -33,7 +34,7 @@ async function onGoogleCredential(response) {
     await auth.loginWithGoogle(response.credential)
     ElMessage.success(`歡迎,${auth.user.name}`)
   } catch (error) {
-    ElMessage.error(error.response ? error.response.data : '無法連線到後端')
+    ElMessage.error(errorMessage(error))
   }
 }
 

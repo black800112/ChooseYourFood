@@ -4,3 +4,14 @@ body {
   font-family: system-ui, -apple-system, 'PingFang TC', 'Microsoft JhengHei', sans-serif;
   color: #303133;
 }
+
+/* 手機:卡片內距小一點,畫面空間留給內容 */
+@media (max-width: 768px) {
+  .el-card__body {
+    padding: 14px;
+  }
+
+  .el-card__header {
+    padding: 12px 14px;
+  }
+}

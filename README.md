@@ -123,6 +123,7 @@ npm run dev
 
 | 方法 | 網址 | 說明 |
 | --- | --- | --- |
+| GET | `/api/health` | 健康檢查，用來叫醒休眠中的後端（不用先登入） |
 | POST | `/api/auth/google` | 用 Google 登入的證明換通行證（不用先登入） |
 | GET | `/api/auth/me` | 取得目前登入的使用者 |
 | GET | `/api/favorites` | 取得口袋名單 |

@@ -27,7 +27,7 @@ const mapLink = computed(() => {
     </div>
     <p v-if="restaurant.address" class="line">📍 {{ restaurant.address }}</p>
     <p v-if="restaurant.note" class="line">📝 {{ restaurant.note }}</p>
-    <el-button type="primary" tag="a" :href="mapLink" target="_blank" rel="noopener">
+    <el-button type="primary" tag="a" :href="mapLink" target="_blank" rel="noopener" class="map-button">
       在 Google 地圖開啟
     </el-button>
   </el-card>
@@ -47,6 +47,7 @@ const mapLink = computed(() => {
 .info {
   display: flex;
   align-items: center;
+  flex-wrap: wrap;
   gap: 8px;
   margin-bottom: 8px;
 }
@@ -54,6 +55,11 @@ const mapLink = computed(() => {
 .price {
   color: var(--el-color-warning);
   font-weight: 600;
+}
+
+.map-button {
+  margin-top: 8px;
+  text-decoration: none; /* 按鈕是用連結做的,拿掉連結預設的底線 */
 }
 
 .line {

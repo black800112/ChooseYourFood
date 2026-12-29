@@ -2,6 +2,7 @@
 import { onMounted, onUnmounted } from 'vue'
 import { ElMessage } from 'element-plus'
 import { useAuthStore } from './stores/auth'
+import { serverStatus, wakeUpServer } from './api/server'
 
 const auth = useAuthStore()
 
@@ -12,6 +13,8 @@ function onAuthExpired() {
 }
 
 onMounted(() => {
+  // 一打開網頁就先叫醒後端(Render 免費方案閒置會休眠),使用者看畫面的時候後端同時在啟動
+  wakeUpServer()
   window.addEventListener('auth-expired', onAuthExpired)
   // 重新整理頁面時,確認通行證還有效(失敗就由上面的 auth-expired 處理)
   auth.refreshUser().catch(() => {})
@@ -39,6 +42,25 @@ function logout() {
         <el-button size="small" @click="logout">登出</el-button>
       </div>
     </header>
+
+    <!-- 後端還在啟動時的提示(超過 2 秒沒回應才出現,醒了自動消失) -->
+    <el-alert
+      v-if="serverStatus === 'waking'"
+      class="server-alert"
+      type="info"
+      :closable="false"
+      show-icon
+      title="伺服器正在啟動中,約需 1～2 分鐘,請稍候…"
+      description="這個網站使用免費主機,一段時間沒人使用會休眠。啟動好之後會自動繼續,不用重新整理。"
+    />
+    <el-alert
+      v-else-if="serverStatus === 'down'"
+      class="server-alert"
+      type="error"
+      :closable="false"
+      show-icon
+      title="伺服器一直沒有回應,請稍後重新整理頁面再試"
+    />
 
     <!-- 依照網址,在這裡顯示對應的頁面 -->
     <router-view />
@@ -74,6 +96,10 @@ function logout() {
   gap: 8px;
 }
 
+.server-alert {
+  margin-bottom: 16px;
+}
+
 .footer {
   margin-top: 48px;
   text-align: center;
@@ -82,6 +108,24 @@ function logout() {
 
 .footer a {
   color: var(--el-text-color-secondary);
+}
+
+/* 手機:頁面邊距、標題縮小,名字太長時不擠到登出按鈕 */
+@media (max-width: 768px) {
+  .page {
+    padding: 16px 12px;
+  }
+
+  .title {
+    font-size: 22px;
+  }
+
+  .user span {
+    max-width: 6em;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
 }
 
 .avatar {

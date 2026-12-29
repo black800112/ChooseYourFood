@@ -1,6 +1,7 @@
 <script setup>
 import { ref, onMounted } from 'vue'
 import { useNearbyStore } from '../stores/nearby'
+import { errorMessage as toErrorMessage } from '../api/server'
 
 const store = useNearbyStore()
 const loading = ref(false)
@@ -46,15 +47,13 @@ async function searchHere() {
     const position = await getPosition()
     await store.search(position.coords.latitude, position.coords.longitude)
   } catch (error) {
-    if (error.response) {
-      // 後端回的錯誤(例如今天次數用完、Google 失敗)
-      errorMessage.value = error.response.data
+    if (error.isAxiosError) {
+      // 呼叫後端時的錯誤(例如今天次數用完、Google 失敗、伺服器還在啟動)
+      errorMessage.value = toErrorMessage(error)
     } else if (error.code === 1) {
       errorMessage.value = '你拒絕了定位權限。請到瀏覽器網址列左邊的設定,允許這個網站使用位置'
     } else if (error.code === 2 || error.code === 3) {
       errorMessage.value = '目前抓不到位置,請稍後再試'
-    } else if (error.message === 'Network Error') {
-      errorMessage.value = '無法連線到後端'
     } else {
       errorMessage.value = error.message
     }
@@ -69,11 +68,14 @@ async function searchHere() {
 <template>
   <el-card class="block">
     <template #header>🔍 搜尋附近餐廳</template>
+    <!-- 電腦:排成一列;手機(寬度不夠):自動換行,每個欄位各佔一整行 -->
     <div class="search-bar">
-      <span>搜尋範圍</span>
-      <el-select v-model="store.radius" class="radius">
-        <el-option v-for="o in radiusOptions" :key="o.value" :label="o.label" :value="o.value" />
-      </el-select>
+      <div class="radius-group">
+        <span class="radius-label">搜尋範圍</span>
+        <el-select v-model="store.radius" class="radius">
+          <el-option v-for="o in radiusOptions" :key="o.value" :label="o.label" :value="o.value" />
+        </el-select>
+      </div>
       <!-- @keyup.enter:在輸入框按 Enter 也能搜尋 -->
       <el-input
         v-model="store.searchKeyword"
@@ -83,12 +85,17 @@ async function searchHere() {
         clearable
         @keyup.enter="searchHere"
       />
-      <el-button type="primary" :loading="loading" @click="searchHere">用我的位置搜尋</el-button>
+      <el-button type="primary" class="search-button" :loading="loading" @click="searchHere">📍 用我的位置搜尋</el-button>
     </div>
     <p v-if="store.usage" class="usage">
       今日已搜尋 <strong>{{ store.usage.todayCount }}</strong> / {{ store.usage.dailyLimit }} 次
     </p>
-    <p class="hint">不填「想吃什麼」會列出附近各種餐廳(最多約 40 間);有填會找跟關鍵字有關的餐廳(最多 20 間)。每天最多搜尋 {{ store.usage ? store.usage.dailyLimit : 15 }} 次;同一個地點和範圍 24 小時內再搜、或換篩選條件,都不會用掉次數。「營業中」可能是 24 小時內搜尋當時的狀態,僅供參考。</p>
+    <!-- 說明拆成條列,比一大段文字好讀 -->
+    <ul class="hint">
+      <li>不填「想吃什麼」會列出附近各種餐廳(最多約 40 間);有填會找跟關鍵字有關的餐廳(最多 20 間)。</li>
+      <li>每人每天最多搜尋 {{ store.usage ? store.usage.dailyLimit : 5 }} 次;同一個地點和範圍 24 小時內再搜、或換篩選條件,都不會用掉次數。</li>
+      <li>「營業中」可能是 24 小時內搜尋當時的狀態,僅供參考。</li>
+    </ul>
     <el-alert v-if="errorMessage" :title="errorMessage" type="error" show-icon :closable="false" />
   </el-card>
 </template>
@@ -101,7 +108,18 @@ async function searchHere() {
 .search-bar {
   display: flex;
   align-items: center;
+  flex-wrap: wrap; /* 寬度不夠時自動換行 */
   gap: 12px;
+}
+
+.radius-group {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.radius-label {
+  white-space: nowrap; /* 「搜尋範圍」不要被擠成一個字一行 */
 }
 
 .radius {
@@ -109,7 +127,25 @@ async function searchHere() {
 }
 
 .keyword {
-  width: 280px;
+  flex: 1 1 240px; /* 剩下的寬度都給輸入框 */
+}
+
+/* 手機:每個欄位各佔一整行 */
+@media (max-width: 768px) {
+  .radius-group,
+  .keyword,
+  .search-button {
+    width: 100%;
+    flex-basis: 100%;
+  }
+
+  .radius {
+    flex: 1;
+  }
+
+  .search-button {
+    margin-left: 0;
+  }
 }
 
 .usage {
@@ -119,6 +155,8 @@ async function searchHere() {
 .hint {
   color: var(--el-text-color-secondary);
   font-size: 13px;
+  line-height: 1.7;
   margin: 12px 0;
+  padding-left: 18px;
 }
 </style>
