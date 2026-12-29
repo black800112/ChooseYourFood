@@ -88,7 +88,7 @@ async function searchHere() {
     <p v-if="store.usage" class="usage">
       今日已搜尋 <strong>{{ store.usage.todayCount }}</strong> / {{ store.usage.dailyLimit }} 次
     </p>
-    <p class="hint">不填「想吃什麼」會列出附近各種餐廳(最多約 40 間);有填會找跟關鍵字有關的餐廳(最多 20 間)。每天最多搜尋 15 次;同一個地點和範圍 24 小時內再搜、或換篩選條件,都不會用掉次數。「營業中」可能是 24 小時內搜尋當時的狀態,僅供參考。</p>
+    <p class="hint">不填「想吃什麼」會列出附近各種餐廳(最多約 40 間);有填會找跟關鍵字有關的餐廳(最多 20 間)。每天最多搜尋 {{ store.usage ? store.usage.dailyLimit : 15 }} 次;同一個地點和範圍 24 小時內再搜、或換篩選條件,都不會用掉次數。「營業中」可能是 24 小時內搜尋當時的狀態,僅供參考。</p>
     <el-alert v-if="errorMessage" :title="errorMessage" type="error" show-icon :closable="false" />
   </el-card>
 </template>
